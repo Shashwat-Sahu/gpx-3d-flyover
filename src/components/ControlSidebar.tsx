@@ -453,6 +453,48 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
           />
         </label>
       </div>
+
+      {/* Creator Credit */}
+      <footer className="creator-card">
+        <div className="creator-title">Created by Shashwat Sahu</div>
+        <div className="creator-links">
+          <div className="creator-row">
+            <span className="creator-label">Instagram</span>
+            <div className="creator-link-group">
+              <a
+                href="https://www.instagram.com/xtra_xprose/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="creator-pill"
+              >
+                @xtra_xprose
+                <ExternalLink size={11} />
+              </a>
+              <a
+                href="https://www.instagram.com/nonstop_xprose/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="creator-pill"
+              >
+                @nonstop_xprose
+                <ExternalLink size={11} />
+              </a>
+            </div>
+          </div>
+          <div className="creator-row">
+            <span className="creator-label">Strava</span>
+            <a
+              href="https://www.strava.com/athletes/155001443"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="creator-pill creator-strava"
+            >
+              strava.com/athletes/155001443
+              <ExternalLink size={11} />
+            </a>
+          </div>
+        </div>
+      </footer>
     </aside>
   );
 };

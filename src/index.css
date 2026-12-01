@@ -536,6 +536,87 @@ button:disabled {
   cursor: pointer;
 }
 
+/* Creator Card */
+.creator-card {
+  background: linear-gradient(145deg, rgba(20, 28, 46, 0.95) 0%, rgba(12, 17, 29, 0.95) 100%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  width: 100%;
+}
+
+.creator-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+
+.creator-links {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.creator-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.creator-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.creator-link-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.creator-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.creator-pill:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
+}
+
+.creator-strava {
+  color: #ff8c5a;
+  border-color: rgba(252, 76, 2, 0.35);
+  background: rgba(252, 76, 2, 0.1);
+}
+
+.creator-strava:hover {
+  background: rgba(252, 76, 2, 0.22);
+  color: #fff;
+}
+
 /* Main Stage */
 .stage-column {
   display: flex;
@@ -1047,6 +1128,10 @@ button:disabled {
     grid-template-columns: repeat(2, 1fr);
     align-items: start;
     gap: 12px;
+  }
+
+  .creator-card {
+    grid-column: 1 / -1;
   }
 }
 
