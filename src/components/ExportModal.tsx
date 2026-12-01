@@ -44,10 +44,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               <span className="render-status-pill">
                 <Loader2 size={14} className="spin" />
                 {status.state === 'finalizing'
-                  ? 'Finalizing video container...'
-                  : `Capturing 3D frames (${status.formatLabel})`}
+                  ? 'Finalizing MP4 file...'
+                  : `Rendering ${status.formatLabel}`}
               </span>
-              <strong>{pct}%</strong>
+              <strong>
+                {pct}%{status.etaSec !== undefined && status.etaSec !== null && status.etaSec > 0 ? ` · ~${status.etaSec}s left` : ''}
+              </strong>
             </div>
 
             <div className="progress-track">
@@ -55,7 +57,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             </div>
 
             <p className="modal-hint">
-              Rendering frame-by-frame at a constant 30 fps — waiting for 3D terrain tiles before each frame so playback stays silky smooth.
+              Rendering frame-by-frame at a constant 24 fps so playback stays silky smooth. Tip: switch to 720p HD (Fast) for 2× quicker exports.
             </p>
 
             <div className="modal-actions">

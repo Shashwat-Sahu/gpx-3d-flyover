@@ -102,4 +102,5 @@ export interface ExportStatus {
   downloadUrl: string | null;
   fileName: string | null;
   errorMessage?: string;
+  etaSec?: number | null;
 }

@@ -662,8 +662,12 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
       });
     };
 
-    const waitForInitialTiles = (map: maplibregl.Map, maxWaitMs = 2500) =>
+    const waitForInitialTiles = (map: maplibregl.Map, maxWaitMs = 1500) =>
       new Promise<void>((resolve) => {
+        if (map.areTilesLoaded()) {
+          resolve();
+          return;
+        }
         let done = false;
         const finish = () => {
           if (done) return;
@@ -679,10 +683,22 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
     const waitNextPaint = () =>
       new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
+    const prewarmRouteTiles = async (map: maplibregl.Map) => {
+      const checkpoints = [0.25, 0.55, 0.85];
+      for (const cp of checkpoints) {
+        if (!exportActiveRef.current || exportCancelledRef.current) return;
+        syncFrameAtProgress(cp, true);
+        await new Promise((r) => setTimeout(r, 90));
+      }
+      smoothCamBearingRef.current = activityRef.current.points[0]?.bearing || 0;
+      syncFrameAtProgress(0, true);
+      await waitForInitialTiles(map, 1400);
+    };
+
     const settleFrameOnMap = async (
       map: maplibregl.Map,
       p: number,
-      maxTileWaitMs = 900
+      allowTileWait: boolean
     ) => {
       let rendered = false;
       const onRender = () => {
@@ -696,8 +712,7 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
       }
       map.off('render', onRender);
 
-      // If newly entered 3D terrain or imagery tiles are still streaming, wait briefly so frames never freeze or look blank
-      if (!map.areTilesLoaded()) {
+      if (allowTileWait && !map.areTilesLoaded()) {
         await new Promise<void>((resolve) => {
           let settled = false;
           const done = () => {
@@ -705,18 +720,14 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
             settled = true;
             clearTimeout(cap);
             map.off('idle', check);
-            map.off('render', check);
             resolve();
           };
           const check = () => {
             if (map.areTilesLoaded()) done();
           };
-          const cap = window.setTimeout(done, maxTileWaitMs);
+          const cap = window.setTimeout(done, 180);
           map.on('idle', check);
-          map.on('render', check);
         });
-        map.triggerRepaint();
-        await waitNextPaint();
       }
     };
 
@@ -742,6 +753,7 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
           height,
           bitrate,
           framerate: fps,
+          latencyMode: 'realtime',
           hardwareAcceleration: 'prefer-hardware',
         };
         try {
@@ -764,7 +776,7 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
       exportCancelledRef.current = false;
       exportActiveRef.current = true;
 
-      const FPS = 30;
+      const FPS = 24;
       const { width, height, bitrateBps } = getExportDimensions(
         settingsRef.current.aspectRatio,
         settingsRef.current.exportQuality
@@ -772,7 +784,7 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
 
       // Boost MapLibre WebGL pixelRatio to match full export resolution (1080p/720p) with zero upscaling blur
       const cssW = Math.max(220, mapWrapperRef.current?.clientWidth || frameSize.w);
-      const exportPixelRatio = Math.min(4, Math.max(window.devicePixelRatio || 1, width / cssW));
+      const exportPixelRatio = Math.min(2.5, Math.max(window.devicePixelRatio || 1, width / cssW));
       map.setPixelRatio(exportPixelRatio);
 
       const compositor = document.createElement('canvas');
@@ -809,7 +821,7 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
 
       if (webCodecsCfg) {
         // Deterministic frame-by-frame WebCodecs + mp4-muxer export (zero stutters / zero skipped frames)
-        const resLabel = `${width}×${height} · MP4 (H.264 30fps)`;
+        const resLabel = `${width}×${height} · MP4 (H.264 ${FPS}fps)`;
         onExportStatusChange({
           state: 'recording',
           progress: 0,
@@ -821,8 +833,7 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
         smoothCamBearingRef.current = activityRef.current.points[0]?.bearing || 0;
         progressRef.current = 0;
         onProgressChange(0);
-        syncFrameAtProgress(0, true);
-        await waitForInitialTiles(map, 2500);
+        await prewarmRouteTiles(map);
         if (!exportActiveRef.current || exportCancelledRef.current) {
           restoreMapPixelRatio();
           return;
@@ -851,60 +862,79 @@ export const FlyoverStage = React.forwardRef<FlyoverStageHandle, FlyoverStagePro
         try {
           encoder.configure(webCodecsCfg);
 
-          const flyFrames = Math.max(30, Math.round(settingsRef.current.durationSec * FPS));
-          const outroHoldFrames = settingsRef.current.showIntroOutro ? 30 : 12;
+          const flyFrames = Math.max(24, Math.round(settingsRef.current.durationSec * FPS));
+          const outroHoldFrames = settingsRef.current.showIntroOutro ? 14 : 6;
           const totalFrames = flyFrames + outroHoldFrames;
           const frameDurationUs = Math.round(1_000_000 / FPS);
+          const encodeStartMs = performance.now();
 
           for (let i = 0; i < totalFrames; i++) {
             if (!exportActiveRef.current || exportCancelledRef.current || encoderError) {
               break;
             }
 
-            const p = Math.min(1, i / Math.max(1, flyFrames - 1));
-            progressRef.current = p;
-            onProgressChange(p);
+            if (i < flyFrames) {
+              const p = Math.min(1, i / Math.max(1, flyFrames - 1));
+              progressRef.current = p;
+              onProgressChange(p);
 
-            await settleFrameOnMap(map, p, i === 0 ? 1200 : 750);
-            if (!exportActiveRef.current || exportCancelledRef.current) break;
+              await settleFrameOnMap(map, p, i === 0 || i % 16 === 0);
+              if (!exportActiveRef.current || exportCancelledRef.current) break;
 
-            const webglCanvas = map.getCanvas();
-            const act = activityRef.current;
-            const st = settingsRef.current;
-            const sample = sampleActivityAtProgress(act, p);
+              const webglCanvas = map.getCanvas();
+              const act = activityRef.current;
+              const st = settingsRef.current;
+              const sample = sampleActivityAtProgress(act, p);
 
-            compCtx.clearRect(0, 0, width, height);
-            compCtx.drawImage(
-              webglCanvas,
-              0,
-              0,
-              webglCanvas.width,
-              webglCanvas.height,
-              0,
-              0,
-              width,
-              height
-            );
-            drawHudOnCanvas(compCtx, width, height, act, sample, st);
+              compCtx.clearRect(0, 0, width, height);
+              compCtx.drawImage(
+                webglCanvas,
+                0,
+                0,
+                webglCanvas.width,
+                webglCanvas.height,
+                0,
+                0,
+                width,
+                height
+              );
+              drawHudOnCanvas(compCtx, width, height, act, sample, st);
+            }
 
             const frame = new VideoFrame(compositor, {
               timestamp: i * frameDurationUs,
               duration: frameDurationUs,
             });
-            encoder.encode(frame, { keyFrame: i % 60 === 0 });
+            encoder.encode(frame, { keyFrame: i % 48 === 0 });
             frame.close();
 
-            if (encoder.encodeQueueSize > 8) {
-              await encoder.flush();
+            if (encoder.encodeQueueSize >= 12) {
+              await new Promise<void>((resolve) => {
+                const prev = encoder.ondequeue;
+                encoder.ondequeue = () => {
+                  encoder.ondequeue = prev;
+                  resolve();
+                };
+                window.setTimeout(resolve, 30);
+              });
             }
 
-            onExportStatusChange({
-              state: i >= flyFrames ? 'finalizing' : 'recording',
-              progress: Math.min(0.98, (i + 1) / totalFrames),
-              formatLabel: resLabel,
-              downloadUrl: null,
-              fileName: null,
-            });
+            if (i % 4 === 0 || i === totalFrames - 1) {
+              const elapsedSec = (performance.now() - encodeStartMs) / 1000;
+              const doneFrac = (i + 1) / totalFrames;
+              const etaSec =
+                doneFrac > 0.05
+                  ? Math.max(0, Math.round((elapsedSec / doneFrac) * (1 - doneFrac)))
+                  : null;
+              onExportStatusChange({
+                state: i >= flyFrames ? 'finalizing' : 'recording',
+                progress: Math.min(0.98, doneFrac),
+                formatLabel: resLabel,
+                downloadUrl: null,
+                fileName: null,
+                etaSec,
+              });
+            }
           }
 
           if (exportCancelledRef.current || !exportActiveRef.current) {

@@ -337,7 +337,7 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
             {(
               [
                 { id: '1080p', label: '1080p Full HD' },
-                { id: '720p', label: '720p HD' },
+                { id: '720p', label: '720p HD (Fast)' },
               ] as Array<{ id: ExportQuality; label: string }>
             ).map((q) => (
               <button
