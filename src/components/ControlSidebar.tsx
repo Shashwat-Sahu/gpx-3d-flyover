@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Activity,
   Compass,
+  ExternalLink,
   Eye,
   Film,
   Footprints,
@@ -174,6 +175,35 @@ export const ControlSidebar: React.FC<ControlSidebarProps> = ({
           <Maximize2 size={14} />
           Overview Entire Route
         </button>
+
+        <div className="gpx-helper-box">
+          <div className="gpx-helper-text">
+            <strong>Don&apos;t have a GPX file?</strong>
+            <span>
+              Paste your Strava link on DownloadGPX, save the <code>.gpx</code>, and upload or drop it here.
+            </span>
+          </div>
+          <div className="gpx-helper-actions">
+            <a
+              href="https://downloadgpx.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="gpx-helper-link"
+            >
+              Open DownloadGPX
+              <ExternalLink size={12} />
+            </a>
+            <button
+              type="button"
+              className="gpx-helper-upload"
+              onClick={onUploadClick}
+              disabled={disabled}
+            >
+              <Upload size={12} />
+              Upload GPX
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* 3D Map & Terrain */}
